@@ -27,6 +27,7 @@ import {
   fetchTphDetail,
 } from '@/utils/services/harvestService';
 import { QueryKeys } from '@/utils/queryKeys';
+import { parseHarvestDocPlace } from '@/lib/utils/harvestDoc';
 
 type EmployeesApiRow = {
   [key: string]: unknown;
@@ -216,9 +217,18 @@ export function useHarvestData() {
   const [selFcba, setSelFcba] = useState<string>('');
   const [selSection, setSelSection] = useState<string>('');
 
+  // Tipe panen & tujuan assistensi hanya dipakai untuk perhitungan front-end, tidak dikirim ke API.
+  const [harvestType, setHarvestType] = useState<'REGULAR' | 'ASSISTENSI'>('REGULAR');
+  const [assistensiFcba, setAssistensiFcba] = useState<string>('');
+  const [assistensiAfdeling, setAssistensiAfdeling] = useState<string>('');
+
   const [locLoading, setLocLoading] = useState<boolean>(false);
 
   const canModify = userLevel === 'ADM' || userLevel === 'KSI';
+  const isAssistensi = harvestType === 'ASSISTENSI';
+  // Fieldcode/TPH/noancak & nomor dokumen mengikuti tempat tujuan saat assistensi.
+  const placeFcba = isAssistensi ? assistensiFcba : form.fcba;
+  const placeAfdeling = isAssistensi ? assistensiAfdeling : form.afdeling;
 
   useEffect(() => {
     if (!open) return;
@@ -429,8 +439,8 @@ export function useHarvestData() {
   const { data: nextDocumentNo = '', isFetching: isFetchingDocumentNo } = useQuery({
     queryKey: QueryKeys.HARVEST_DOCUMENT_NO(
       form.tanggal,
-      form.fcba,
-      form.afdeling,
+      placeFcba,
+      placeAfdeling,
       form.fieldcode,
       form.noancak,
       form.kemandoran
@@ -439,8 +449,8 @@ export function useHarvestData() {
       const range = getMonthDateRange(form.tanggal);
       if (
         !range ||
-        !form.fcba ||
-        !form.afdeling ||
+        !placeFcba ||
+        !placeAfdeling ||
         !form.fieldcode ||
         !form.noancak ||
         !form.kemandoran
@@ -451,8 +461,8 @@ export function useHarvestData() {
       const params: Record<string, string> = {
         tanggal: range.start,
         tanggal_end: range.end,
-        fcba: form.fcba,
-        afdeling: form.afdeling,
+        fcba: placeFcba,
+        afdeling: placeAfdeling,
         kemandoran: form.kemandoran,
       };
 
@@ -465,8 +475,8 @@ export function useHarvestData() {
         if (!res.ok) {
           console.warn('[useHarvestData] fetchHarvestList returned not ok, falling back to starting number');
           const fallback = buildHarvestDocumentNo({
-            fcba: form.fcba,
-            afdeling: form.afdeling,
+            fcba: placeFcba,
+            afdeling: placeAfdeling,
             fieldcode: form.fieldcode,
             noancak: form.noancak,
             tanggal: form.tanggal,
@@ -488,8 +498,8 @@ export function useHarvestData() {
         );
 
         return buildHarvestDocumentNo({
-          fcba: form.fcba,
-          afdeling: form.afdeling,
+          fcba: placeFcba,
+          afdeling: placeAfdeling,
           fieldcode: form.fieldcode,
           noancak: form.noancak,
           tanggal: form.tanggal,
@@ -498,8 +508,8 @@ export function useHarvestData() {
       } catch (err) {
         console.warn('[useHarvestData] fetchHarvestList failed, falling back to starting number', err);
         const fallback = buildHarvestDocumentNo({
-          fcba: form.fcba,
-          afdeling: form.afdeling,
+          fcba: placeFcba,
+          afdeling: placeAfdeling,
           fieldcode: form.fieldcode,
           noancak: form.noancak,
           tanggal: form.tanggal,
@@ -511,8 +521,8 @@ export function useHarvestData() {
     enabled:
       !isEditing &&
       !!form.tanggal &&
-      !!form.fcba &&
-      !!form.afdeling &&
+      !!placeFcba &&
+      !!placeAfdeling &&
       !!form.fieldcode &&
       !!form.noancak &&
       !!form.kemandoran,
@@ -530,8 +540,8 @@ export function useHarvestData() {
   }, [
     isEditing,
     form.tanggal,
-    form.fcba,
-    form.afdeling,
+    placeFcba,
+    placeAfdeling,
     form.fieldcode,
     form.noancak,
     form.kemandoran,
@@ -652,13 +662,45 @@ export function useHarvestData() {
     gcTime: 60 * 60 * 1000,
   });
 
-  const { data: tphFieldcodeData = [], isLoading: isLoadingFieldcode } = useQuery({
-    queryKey: QueryKeys.TPH_FIELDCODES(selFcba, selSection),
+  const assistensiFcbaCode = useMemo(
+    () => resolveBusinessUnitCode(assistensiFcba, buLookups),
+    [assistensiFcba, buLookups]
+  );
+
+  const { data: assistensiSections = [], isLoading: isLoadingAssistensiSections } = useQuery({
+    queryKey: QueryKeys.MASTER_SECTIONS(assistensiFcbaCode),
     queryFn: async () => {
-      if (!selFcba || !selSection) return [];
+      try {
+        return await fetchSections({ fcba: assistensiFcbaCode });
+      } catch (err) {
+        console.warn('failed to fetch assistensi sections:', err);
+        return [];
+      }
+    },
+    enabled: isAssistensi && !!assistensiFcbaCode,
+    staleTime: 30 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
+  });
+
+  const assistensiAfdelingOptions = useMemo(
+    () =>
+      assistensiSections
+        .filter(s => s.fccode)
+        .map(s => ({
+          value: s.fccode,
+          label: s.fcname && s.fcname !== s.fccode ? `${s.fccode} - ${s.fcname}` : s.fccode,
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [assistensiSections]
+  );
+
+  const { data: tphFieldcodeData = [], isLoading: isLoadingFieldcode } = useQuery({
+    queryKey: QueryKeys.TPH_FIELDCODES(placeFcba, placeAfdeling),
+    queryFn: async () => {
+      if (!placeFcba || !placeAfdeling) return [];
 
       try {
-        const res = await fetchTphFieldcodes(selFcba, selSection);
+        const res = await fetchTphFieldcodes(placeFcba, placeAfdeling);
         if (!res.ok) {
           if (res.status === 404) return [];
           throw new Error(`HTTP ${res.status}`);
@@ -681,7 +723,7 @@ export function useHarvestData() {
         return [];
       }
     },
-    enabled: !!selFcba && !!selSection,
+    enabled: !!placeFcba && !!placeAfdeling,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
   });
@@ -699,12 +741,12 @@ export function useHarvestData() {
   }, [tphFieldcodeData]);
 
   const { data: tphDetailData = [], isLoading: isLoadingTph } = useQuery({
-    queryKey: QueryKeys.TPH_DETAIL(selFcba, selSection, form.fieldcode),
+    queryKey: QueryKeys.TPH_DETAIL(placeFcba, placeAfdeling, form.fieldcode),
     queryFn: async () => {
-      if (!selFcba || !selSection || !form.fieldcode) return [];
+      if (!placeFcba || !placeAfdeling || !form.fieldcode) return [];
 
       try {
-        const res = await fetchTphDetail(selFcba, selSection, form.fieldcode);
+        const res = await fetchTphDetail(placeFcba, placeAfdeling, form.fieldcode);
         if (!res.ok) {
           if (res.status === 404) return [];
           throw new Error(`HTTP ${res.status}`);
@@ -722,7 +764,7 @@ export function useHarvestData() {
         return [];
       }
     },
-    enabled: !!selFcba && !!selSection && !!form.fieldcode,
+    enabled: !!placeFcba && !!placeAfdeling && !!form.fieldcode,
     staleTime: 30 * 60 * 1000,
     gcTime: 60 * 60 * 1000,
   });
@@ -797,16 +839,16 @@ export function useHarvestData() {
   );
 
   useEffect(() => {
-    if (selFcba && selSection) {
-      prefetchTphData(selFcba, selSection);
+    if (placeFcba && placeAfdeling) {
+      prefetchTphData(placeFcba, placeAfdeling);
     }
-  }, [selFcba, selSection, prefetchTphData]);
+  }, [placeFcba, placeAfdeling, prefetchTphData]);
 
   useEffect(() => {
-    if (selFcba && selSection && form.fieldcode) {
-      prefetchTphData(selFcba, selSection, form.fieldcode);
+    if (placeFcba && placeAfdeling && form.fieldcode) {
+      prefetchTphData(placeFcba, placeAfdeling, form.fieldcode);
     }
-  }, [selFcba, selSection, form.fieldcode, prefetchTphData]);
+  }, [placeFcba, placeAfdeling, form.fieldcode, prefetchTphData]);
 
   const handleGetLocation = () => {
     if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
@@ -880,6 +922,9 @@ export function useHarvestData() {
       queryClient.invalidateQueries({ queryKey: QueryKeys.HARVEST() });
       setOpen(false);
       setForm(initialHarvestForm);
+      setHarvestType('REGULAR');
+      setAssistensiFcba('');
+      setAssistensiAfdeling('');
       setPreview('');
       if (imgRef.current) imgRef.current.value = '';
       if (pdfRef.current) pdfRef.current.value = '';
@@ -987,6 +1032,10 @@ export function useHarvestData() {
         setPreview(data.images ? getProxiedImageUrl(data.images) : '');
         setSelFcba(data.fcba || homeFcba || '');
         setSelSection(data.afdeling || homeSection || '');
+        const docPlace = parseHarvestDocPlace(data.nodokumen, data.fcba, data.afdeling);
+        setHarvestType(docPlace.assistensi ? 'ASSISTENSI' : 'REGULAR');
+        setAssistensiFcba(docPlace.fcba);
+        setAssistensiAfdeling(docPlace.afdeling);
       } catch (e) {
         const msg = e instanceof Error ? e.message : tH('toastFetchDetailError');
         toast.error(msg);
@@ -1191,6 +1240,26 @@ export function useHarvestData() {
     }));
   };
 
+  const onChangeHarvestType = (v: string) => {
+    setHarvestType(v === 'ASSISTENSI' ? 'ASSISTENSI' : 'REGULAR');
+    if (v !== 'ASSISTENSI') {
+      setAssistensiFcba('');
+      setAssistensiAfdeling('');
+    }
+    setForm(s => ({ ...s, fieldcode: '', tph: '', noancak: '' }));
+  };
+
+  const onChangeAssistensiFcba = (v: string) => {
+    setAssistensiFcba(v);
+    setAssistensiAfdeling('');
+    setForm(s => ({ ...s, fieldcode: '', tph: '', noancak: '' }));
+  };
+
+  const onChangeAssistensiAfdeling = (v: string) => {
+    setAssistensiAfdeling(v);
+    setForm(s => ({ ...s, fieldcode: '', tph: '', noancak: '' }));
+  };
+
   const onChangeGang = (v: string) => {
     setForm(s => ({
       ...s,
@@ -1214,7 +1283,7 @@ export function useHarvestData() {
         fcba: emp.fcba || '',
         afdeling,
         kemandoran: emp.gangcode || '',
-        ...(s.afdeling === afdeling ? {} : { fieldcode: '', tph: '', noancak: '' }),
+        ...(isAssistensi || s.afdeling === afdeling ? {} : { fieldcode: '', tph: '', noancak: '' }),
       };
     });
   };
@@ -1252,6 +1321,17 @@ export function useHarvestData() {
       return;
     }
 
+    if (isAssistensi) {
+      if (!assistensiFcba) {
+        toast.error(tH('valFcbaDestRequired'));
+        return;
+      }
+      if (!assistensiAfdeling) {
+        toast.error(tH('valAfdelingDestRequired'));
+        return;
+      }
+    }
+
     if (!isEditing) {
       if (!(form.no_ba_exca instanceof File)) {
         toast.error(tH('toastPdfUploadRequired'));
@@ -1286,6 +1366,8 @@ export function useHarvestData() {
         formData.append(key, String(value));
       }
     });
+    formData.append('fcba_destination', isAssistensi ? assistensiFcba : '');
+    formData.append('afdeling_destination', isAssistensi ? assistensiAfdeling : '');
 
     const url = isEditing && form.id ? `/api/harvest/${form.id}` : '/api/harvest';
     const method = isEditing && form.id ? 'PUT' : 'POST';
@@ -1404,6 +1486,9 @@ export function useHarvestData() {
 
   const onAddClick = () => {
     setIsEditing(false);
+    setHarvestType('REGULAR');
+    setAssistensiFcba('');
+    setAssistensiAfdeling('');
     setForm({
       ...initialHarvestForm,
       tanggal: getNowDateTimeLocal(),
@@ -1466,6 +1551,11 @@ export function useHarvestData() {
 
     selFcba, setSelFcba,
     selSection, setSelSection,
+    placeFcba, placeAfdeling,
+    harvestType, onChangeHarvestType,
+    assistensiFcba, onChangeAssistensiFcba,
+    assistensiAfdeling, onChangeAssistensiAfdeling,
+    assistensiAfdelingOptions, isLoadingAssistensiSections,
 
     locLoading,
 

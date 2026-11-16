@@ -126,6 +126,11 @@ export default function HarvestPage() {
     imgRef, pdfRef,
     selFcba,
     selSection,
+    placeFcba, placeAfdeling,
+    harvestType, onChangeHarvestType,
+    assistensiFcba, onChangeAssistensiFcba,
+    assistensiAfdeling, onChangeAssistensiAfdeling,
+    assistensiAfdelingOptions, isLoadingAssistensiSections,
     locLoading,
     isFetchingDocumentNo,
     getScopedFilters,
@@ -737,8 +742,22 @@ export default function HarvestPage() {
                   />
                 </fieldset>
 
+                {/* Tipe Panen: Regular (default) atau Assistensi */}
+                <fieldset className="fieldset col-span-12 md:col-span-2">
+                  <legend className="fieldset-legend">{tH('formHarvestType')}</legend>
+                  <SearchSelect
+                    options={[
+                      { value: 'REGULAR', label: tH('harvestTypeRegular') },
+                      { value: 'ASSISTENSI', label: tH('harvestTypeAssistensi') },
+                    ]}
+                    value={harvestType}
+                    onChange={onChangeHarvestType}
+                    translationNamespace="Harvest"
+                  />
+                </fieldset>
+
                 {/* Kode Karyawan - dari API absensi */}
-                <fieldset className="fieldset col-span-12 md:col-span-6">
+                <fieldset className="fieldset col-span-12 md:col-span-5">
                   <legend className="fieldset-legend">{tH('formKaryawan')}</legend>
                   <SearchSelect
                     options={employeeOptions}
@@ -760,7 +779,7 @@ export default function HarvestPage() {
                 </fieldset>
 
                 {/* Kemandoran - hanya gang dengan prefix MD */}
-                <fieldset className="fieldset col-span-12 md:col-span-3">
+                <fieldset className="fieldset col-span-12 md:col-span-2">
                   <legend className="fieldset-legend">{tH('formKemandoran')}</legend>
                   <SearchSelect
                     options={kemandoranOptions}
@@ -838,6 +857,48 @@ export default function HarvestPage() {
                   )}
                 </fieldset>
 
+                {harvestType === 'ASSISTENSI' && (
+                  <>
+                    <SectionHeader title={tH('formDestTitle')} />
+
+                    {/* FCBA tujuan assistensi: menentukan fieldcode, TPH, ancak, dan nomor dokumen */}
+                    <fieldset className="fieldset col-span-12 md:col-span-3">
+                      <legend className="fieldset-legend">{tH('formFcbaDest')}</legend>
+                      <SearchSelect
+                        options={fcbaOptions}
+                        value={assistensiFcba}
+                        onChange={onChangeAssistensiFcba}
+                        placeholder={isLoadingBU ? 'Memuat FCBA...' : 'Pilih FCBA tujuan'}
+                        disabled={isLoadingBU}
+                        required
+                        translationNamespace="Harvest"
+                      />
+                    </fieldset>
+
+                    {/* Afdeling tujuan assistensi */}
+                    <fieldset className="fieldset col-span-12 md:col-span-3">
+                      <legend className="fieldset-legend">{tH('formAfdelingDest')}</legend>
+                      <SearchSelect
+                        options={assistensiAfdelingOptions}
+                        value={assistensiAfdeling}
+                        onChange={onChangeAssistensiAfdeling}
+                        placeholder={
+                          isLoadingAssistensiSections
+                            ? 'Memuat...'
+                            : assistensiFcba
+                              ? assistensiAfdelingOptions.length === 0
+                                ? 'Tidak ada Afdeling'
+                                : 'Pilih Afdeling tujuan'
+                              : 'Pilih FCBA tujuan dulu'
+                        }
+                        disabled={!assistensiFcba || isLoadingAssistensiSections}
+                        required
+                        translationNamespace="Harvest"
+                      />
+                    </fieldset>
+                  </>
+                )}
+
                 {/* Field Code - dari API TPH (fcba + afdeling) */}
                 <fieldset className="fieldset col-span-12 md:col-span-2">
                   <legend className="fieldset-legend">{tH('formFieldCode')}</legend>
@@ -849,13 +910,15 @@ export default function HarvestPage() {
                       value={form.fieldcode ?? ''}
                       onChange={onChangeFieldcode}
                       placeholder={
-                        selFcba && selSection
+                        placeFcba && placeAfdeling
                           ? fieldcodeOptions.length === 0
                             ? 'Tidak ada Field Code'
                             : 'Pilih Field Code'
-                          : 'Pilih FCBA dan Afdeling dulu'
+                          : harvestType === 'ASSISTENSI'
+                            ? 'Pilih FCBA dan Afdeling tujuan dulu'
+                            : 'Pilih FCBA dan Afdeling dulu'
                       }
-                      disabled={!selFcba || !selSection}
+                      disabled={!placeFcba || !placeAfdeling}
                       required
                       translationNamespace="Harvest"
                     />
@@ -924,6 +987,9 @@ export default function HarvestPage() {
                   <p className="text-xs opacity-70">
                     Format: FCBA/Afdeling/Field-Ancak/DDMMYY/Running bulanan per kemandoran.
                   </p>
+                  {harvestType === 'ASSISTENSI' && (
+                    <p className="text-xs opacity-70">{tH('hintNoDokumenAssistensi')}</p>
+                  )}
                 </fieldset>
 
                 <SectionHeader title={tH('formResultsTitle')} />
