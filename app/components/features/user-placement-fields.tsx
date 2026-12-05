@@ -51,7 +51,7 @@ export function UserPlacementFields({
       return;
     }
     onChange(
-      getEmployeePlacementPatch(employee, value.position, gangOptions, {
+      getEmployeePlacementPatch(employee, {
         fcbaLocked: fcbaDisabled,
       })
     );
@@ -103,7 +103,7 @@ export function UserPlacementFields({
         <SearchSelect
           options={fcbaOptions}
           value={value.fcba}
-          onChange={v => onChange({ fcba: v, afdeling: '', gangcode: '', idkaryawan: '' })}
+          onChange={v => onChange({ fcba: v, afdeling: '', gangcode: '' })}
           placeholder={t('select')}
           translationNamespace="Users"
           disabled={fcbaDisabled}
@@ -120,7 +120,7 @@ export function UserPlacementFields({
         <SearchSelect
           options={sectionOptions}
           value={value.afdeling}
-          onChange={v => onChange({ afdeling: v, gangcode: '', idkaryawan: '' })}
+          onChange={v => onChange({ afdeling: v })}
           placeholder={!value.fcba ? t('selectFcbaFirst') : t('select')}
           disabled={!value.fcba}
           translationNamespace="Users"
@@ -215,9 +215,7 @@ export function BulkUserPlacementCells({
       onChange({ idkaryawan: code });
       return;
     }
-    onChange(
-      getEmployeePlacementPatch(employee, row.position, gangOptions, { fcbaLocked: fcbaDisabled })
-    );
+    onChange(getEmployeePlacementPatch(employee, { fcbaLocked: fcbaDisabled }));
   };
 
   return (
@@ -247,7 +245,7 @@ export function BulkUserPlacementCells({
         <CompactSelect
           value={row.fcba}
           options={fcbaOptions}
-          onChange={v => onChange({ fcba: v, afdeling: '', gangcode: '', idkaryawan: '' })}
+          onChange={v => onChange({ fcba: v, afdeling: '', gangcode: '' })}
           disabled={fcbaDisabled}
           widthClass="w-20"
         />
@@ -256,7 +254,7 @@ export function BulkUserPlacementCells({
         <CompactSelect
           value={row.afdeling}
           options={sectionOptions}
-          onChange={v => onChange({ afdeling: v, gangcode: '', idkaryawan: '' })}
+          onChange={v => onChange({ afdeling: v })}
           disabled={!row.fcba}
           widthClass="w-20"
         />

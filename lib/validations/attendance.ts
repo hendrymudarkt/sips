@@ -48,3 +48,16 @@ export const attendanceApiResponseSchema = z.object({
   data: z.array(attendanceRecordSchema).optional().default([]),
   message: z.string().optional(),
 });
+
+// Baris JSON hasil sync mobile. Hanya dua field identitas yang divalidasi di sini;
+// sisanya divalidasi otoritatif oleh backend (POST /api/apps/absensis).
+export const attendanceImportItemSchema = z
+  .object({
+    tanggal: z.string().min(1, 'Tanggal wajib diisi'),
+    kode_karyawan: z.string().min(1, 'Kode karyawan wajib diisi'),
+  })
+  .passthrough();
+
+export const attendanceImportSchema = z.object({
+  data: z.array(attendanceImportItemSchema).min(1, 'Data tidak boleh kosong'),
+});

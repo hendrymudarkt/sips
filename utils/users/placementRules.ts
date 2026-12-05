@@ -209,55 +209,22 @@ export function getPositionChangePatch(
 }
 
 /**
- * Isi FCBA/Afdeling/Gang dari karyawan terpilih. Gang hanya diisi bila cocok
- * dengan jabatan; khusus KR.TRANS, kode karyawan `TMxxx` dipetakan ke gang
- * master `MTxxx` bila ada supaya opsi MT tetap terpakai.
+ * Isi ID Karyawan + FCBA dari karyawan terpilih. Afdeling dan Gang tidak
+ * diambil dari karyawan (bisa sudah pindah) dan diisi manual oleh user.
  */
 export function getEmployeePlacementPatch(
   employee: {
     fccode?: unknown;
     fcba?: unknown;
-    sectionname?: unknown;
-    gangcode?: unknown;
   },
-  position: string,
-  gangOptions: ValueOption[],
   options: { fcbaLocked?: boolean } = {}
-): { idkaryawan: string; fcba?: string; afdeling?: string; gangcode: string } {
-  const rules = getPlacementRules(position);
-  const code = String(employee.fccode ?? '').trim();
-  const empFcba = String(employee.fcba ?? '').trim();
-  const empSection = String(employee.sectionname ?? '').trim();
-  const empGang = String(employee.gangcode ?? '')
-    .trim()
-    .toUpperCase();
-
-  const patch: { idkaryawan: string; fcba?: string; afdeling?: string; gangcode: string } = {
-    idkaryawan: code,
-    gangcode: '',
+): { idkaryawan: string; fcba?: string } {
+  const patch: { idkaryawan: string; fcba?: string } = {
+    idkaryawan: String(employee.fccode ?? '').trim(),
   };
 
+  const empFcba = String(employee.fcba ?? '').trim();
   if (empFcba && !options.fcbaLocked) patch.fcba = empFcba;
-  if (empSection) patch.afdeling = empSection;
-
-  if (empGang) {
-    if (!rules.gangPrefixes?.length) {
-      patch.gangcode = empGang;
-    } else if (rules.gangPrefixes[0] === 'MT') {
-      // Karyawan transport tercatat dengan gang TMxxx; master gang memakai MTxxx.
-      const mtCode = `MT${empGang.slice(2)}`;
-      if (
-        empGang.startsWith('TM') &&
-        (gangOptions.length === 0 || gangOptions.some(o => o.value === mtCode))
-      ) {
-        patch.gangcode = mtCode;
-      } else if (gangMatchesPosition(empGang, rules)) {
-        patch.gangcode = empGang;
-      }
-    } else if (gangMatchesPosition(empGang, rules)) {
-      patch.gangcode = empGang;
-    }
-  }
 
   return patch;
 }

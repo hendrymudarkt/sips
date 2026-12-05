@@ -243,6 +243,15 @@ import { cookieStore } from '@/utils/auth/cookieStore';
 import { getFilterCriteria, getLockedFields, type UserLevel } from '@/utils/helpers/filterHelper';
 import { getReadableDevice, getOrCreateDeviceIds } from '@/utils/helpers/deviceHelper';
 import { extractArrayData, extractSingleData } from '@/utils/api/apiHelpers';
+import dynamic from 'next/dynamic';
+
+const AttendanceJsonUploadModal = dynamic(
+  () => import('@/app/components/features/attendance-json-upload-modal'),
+  {
+    loading: () => null,
+    ssr: false,
+  }
+);
 
 const LocationButton: React.FC<{ loc?: string | null; label?: string }> = ({ loc, label }) => {
   const t = useTranslations('Attendance');
@@ -415,6 +424,7 @@ export default function Attendance() {
   const [userFcbaCookie, setUserFcbaCookie] = useState<string>('');
   const [userAfdelingCookie, setUserAfdelingCookie] = useState<string>('');
   const [userLevel, setUserLevel] = useState<UserLevel>('OTHER');
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [destFcba, setDestFcba] = useState<string>('');
   const [destSection, setDestSection] = useState<string>('');
   const [destSections, setDestSections] = useState<SectionMaster[]>([]);
@@ -1943,6 +1953,7 @@ export default function Attendance() {
   const disableUnlessAllowed = (allowed: boolean) => (isEditing ? !allowed : false);
 
   const canAddOrEdit = userLevel === 'ADM' || userLevel === 'KSI';
+  const canUpload = userLevel === 'ADM';
 
   const filterFields: FilterField[] = useMemo(() => [
     { key: 'tanggal', label: 'Tgl Awal', type: 'date', placeholder: t('filterDateStart') },
@@ -2019,6 +2030,13 @@ export default function Attendance() {
               icon: 'export',
               onClick: handleExport,
             },
+            ...(canUpload ? [{
+              key: 'upload-json',
+              label: t('uploadJson'),
+              icon: 'upload',
+              onClick: () => setUploadModalOpen(true),
+              variant: 'outline' as const,
+            }] : []),
             ...(canAddOrEdit ? [{
               key: 'add',
               label: t('addAttendance'),
@@ -2156,6 +2174,16 @@ export default function Attendance() {
           isLoadingSmp={isLoadingSmp}
           t={t}
         />
+
+        {uploadModalOpen && (
+          <AttendanceJsonUploadModal
+            open={uploadModalOpen}
+            onClose={() => {
+              setUploadModalOpen(false);
+              queryClient.invalidateQueries({ queryKey: ['attendance'] });
+            }}
+          />
+        )}
 
         {deleteOpen && (
           <DeleteModal

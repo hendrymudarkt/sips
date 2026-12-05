@@ -93,8 +93,7 @@ describe('placementRules', () => {
     );
   });
 
-  it('auto-fills placement from the selected employee', () => {
-    const mtOptions = ['MT041', 'TM041'].map(value => ({ value, label: value }));
+  it('fills only employee id and fcba, not afdeling or gang', () => {
     const employee = {
       fccode: '06-041210-250901-0414',
       fcba: 'MTE',
@@ -102,19 +101,14 @@ describe('placementRules', () => {
       gangcode: 'TM041',
     };
 
-    expect(getEmployeePlacementPatch(employee, 'KR.TRANS', mtOptions)).toEqual({
+    expect(getEmployeePlacementPatch(employee)).toEqual({
       idkaryawan: '06-041210-250901-0414',
       fcba: 'MTE',
-      afdeling: 'AFD-04',
-      gangcode: 'MT041',
     });
-
-    expect(getEmployeePlacementPatch(employee, 'KR.PANEN', mtOptions).gangcode).toBe('');
-    expect(getEmployeePlacementPatch(employee, 'KR.TRANS', []).gangcode).toBe('MT041');
-    expect(getEmployeePlacementPatch(employee, 'MANDOR1', mtOptions).gangcode).toBe('TM041');
-    expect(
-      getEmployeePlacementPatch(employee, 'KR.TRANS', mtOptions, { fcbaLocked: true })
-    ).not.toHaveProperty('fcba');
+    expect(getEmployeePlacementPatch(employee, { fcbaLocked: true })).toEqual({
+      idkaryawan: '06-041210-250901-0414',
+    });
+    expect(getEmployeePlacementPatch({ fccode: '06-1' })).toEqual({ idkaryawan: '06-1' });
   });
 
   it('requires gang and employee id for the configured positions', () => {
