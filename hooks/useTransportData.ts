@@ -698,6 +698,15 @@ export function useTransportData() {
       if (!res.ok || !json.ok) {
         throw new Error(json.message || json.error || t('toastSaveError'));
       }
+      const noChangesMessage =
+        typeof json.data?.message === 'string' &&
+        json.data.message.toLowerCase().includes('tidak ada perubahan')
+          ? json.data.message
+          : '';
+      if (noChangesMessage) {
+        toast(noChangesMessage);
+        return;
+      }
       toast.success(isEditing ? t('toastSaveSuccess') : t('toastAddSuccess'));
       setOpen(false);
       resetForm();
