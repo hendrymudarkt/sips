@@ -7,20 +7,15 @@ export type HarvestDocPlace = {
 };
 
 /**
- * Nomor dokumen berpola FCBA/Afdeling/Field-Ancak/DDMMYY/Running, jadi FCBA & Afdeling
- * yang berbeda dari data panen menandakan dokumen dibuat untuk tujuan assistensi.
+ * Assistensi ditentukan hanya oleh `fcba_destination` dari backend.
+ * Jika `fcba_destination` tidak kosong, dokumen dikategorikan assistensi.
  */
 export function parseHarvestDocPlace(
-  nodokumen: string | null | undefined,
-  fcba: string | null | undefined,
-  afdeling: string | null | undefined
+  fcba_destination: string | null | undefined,
+  afdeling_destination: string | null | undefined
 ): HarvestDocPlace {
-  const [docFcba = '', docAfdeling = ''] = String(nodokumen ?? '')
-    .trim()
-    .split('/');
-  const assistensi =
-    !!docFcba && !!docAfdeling && (docFcba !== (fcba ?? '') || docAfdeling !== (afdeling ?? ''));
+  const assistensi = !!(fcba_destination ?? '').trim();
   return assistensi
-    ? { assistensi, fcba: docFcba, afdeling: docAfdeling }
+    ? { assistensi, fcba: fcba_destination ?? '', afdeling: afdeling_destination ?? '' }
     : { assistensi: false, fcba: '', afdeling: '' };
 }

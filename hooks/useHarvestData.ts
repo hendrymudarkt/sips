@@ -1032,7 +1032,7 @@ export function useHarvestData() {
         setPreview(data.images ? getProxiedImageUrl(data.images) : '');
         setSelFcba(data.fcba || homeFcba || '');
         setSelSection(data.afdeling || homeSection || '');
-        const docPlace = parseHarvestDocPlace(data.nodokumen, data.fcba, data.afdeling);
+        const docPlace = parseHarvestDocPlace(data.fcba_destination, data.afdeling_destination);
         setHarvestType(docPlace.assistensi ? 'ASSISTENSI' : 'REGULAR');
         setAssistensiFcba(docPlace.fcba);
         setAssistensiAfdeling(docPlace.afdeling);

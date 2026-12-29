@@ -177,6 +177,8 @@ export type Harvest = {
   parteno: string;
   parteno50plus: string;
   status_assistensi?: string | null;
+  fcba_destination?: string | null;
+  afdeling_destination?: string | null;
   status_harvesting: string;
   status_pengangkutan?: string | null;
   info_status_pengangkutan?: string | null;
